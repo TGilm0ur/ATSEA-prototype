@@ -156,8 +156,9 @@ def start_page():
             if lo != hi:
                 lo_e, hi_e = spectra.um_to_cm(lo, hi) if um else (min(lo, hi), max(lo, hi))
                 lo_e, hi_e = max(lo_e, VALID_CM[0]), min(hi_e, VALID_CM[1])
-                found = search_index.find_molecules(lo_e, hi_e, only_elements=tuple(only) or None,
-                                                    max_atoms=max_atoms if max_atoms < MAX_ATOMS else None)
+                with st.spinner("Loading the molecule database…"):     # only visible on the app's first load
+                    found = search_index.find_molecules(lo_e, hi_e, only_elements=tuple(only) or None,
+                                                        max_atoms=max_atoms if max_atoms < MAX_ATOMS else None)
                 n = len(found)
                 if n:
                     text = f'<b>{n} molecule{"s" if n != 1 else ""}</b>'
@@ -186,7 +187,6 @@ def start_page():
 
 
 style.apply_style()
-spectra.preload_db()          # background load of the molecule database, ready by the time it is needed
 _pages = {
     'start': st.Page(start_page, title="Start", url_path="start", default=True),
     'cross_section': st.Page("pages_src/cross_section.py", title="Cross section", url_path="cross-section"),
@@ -194,3 +194,6 @@ _pages = {
 }
 st.session_state['_pages'] = _pages
 st.navigation(list(_pages.values()), position="hidden").run()
+# Start loading the full molecule database in the background only now, after the page has been drawn: started
+# earlier, it competes with the start page for the CPU and holds back its molecule count and Search button.
+spectra.preload_db()
