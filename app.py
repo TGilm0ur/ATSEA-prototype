@@ -182,7 +182,7 @@ def start_page():
                    f_only=tuple(only), f_max_atoms=int(max_atoms) if max_atoms < MAX_ATOMS else None)
 
     st.markdown(f'<div class="footer">The model has been validated between {VALID_CM[0]} and {VALID_CM[1]} cm⁻¹ '
-                f'({UM_MIN:g}–{UM_MAX:g} µm) only.<br/>It has been validated at a resolution of R = 60.</div>',
+                f'({UM_MIN:g}–{UM_MAX:g} µm) only.<br/>It has been validated at a resolution of R = 60<span style="color: #8B0000;">, hence the -60 in the name</span>.</div>',
                 unsafe_allow_html=True)
 
 

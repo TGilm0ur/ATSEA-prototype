@@ -40,7 +40,7 @@ def mini_banner_html(title="ATSEA-60", width=1500, height=120):
 <text x="70" y="70" font-size="48" fill="{NAVY}" style="font-family:'Original Surfer',cursive">{title}</text></svg></div>'''
 
 
-def hero_html(title="ATSEA-60", subtitle="Approximate and Temperature-variable Scaled-Empirical Anharmonic Model", tag="Model version 1.0", width=1500, height=215):
+def hero_html(title="ATSEA-60", subtitle="Approximate and Temperature-variable Scaled-Empirical Anharmonic Model", tag="Model version 0.1", width=1500, height=215):
     """Start-page banner: still layered sea waves, the title, and ONE green line that starts as a wave on the left and
     smooths out into a PR branch that climbs to the title's height just to the right of it. Everything (title included)
     lives in one SVG so it scales together."""
