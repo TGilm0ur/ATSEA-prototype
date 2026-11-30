@@ -132,14 +132,14 @@ def start_page():
             um = st.session_state.get('range_unit') == "µm"      # the radio is drawn below, but its value is known
             c1, c2, cu, c3 = st.columns([1, 1, 0.9, 1.1])
             if um:
-                lo = c1.number_input("From", min_value=UM_MIN, max_value=UM_MAX, value=2.5, step=0.1, format="%.2f",
+                lo = c1.number_input("From", min_value=UM_MIN, max_value=UM_MAX, value=4.55, step=0.1, format="%.2f",
                                      key="range_from_um")
                 hi = c2.number_input("To", min_value=UM_MIN, max_value=UM_MAX, value=5.0, step=0.1, format="%.2f",
                                      key="range_to_um")
             else:
                 lo = c1.number_input("From", min_value=VALID_CM[0], max_value=VALID_CM[1], value=2000, step=100,
                                      key="range_from")
-                hi = c2.number_input("To", min_value=VALID_CM[0], max_value=VALID_CM[1], value=4000, step=100,
+                hi = c2.number_input("To", min_value=VALID_CM[0], max_value=VALID_CM[1], value=2200, step=100,
                                      key="range_to")
             cu.radio("Unit", ["cm⁻¹", "µm"], horizontal=True, key="range_unit", on_change=_convert_range_unit)
             T_range = temperature_box(c3, "T_range")

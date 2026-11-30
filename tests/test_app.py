@@ -158,7 +158,7 @@ def test_unit_switch_converts_values_and_range_is_limited():
     assert at.number_input(key='range_from').value == 2000          # whole numbers in cm⁻¹
     assert (at.number_input(key='range_from').min, at.number_input(key='range_to').max) == (1500, 4000)
     at = at.radio(key='range_unit').set_value('µm').run()
-    assert (at.number_input(key='range_from_um').value, at.number_input(key='range_to_um').value) == (2.5, 5.0)
+    assert (at.number_input(key='range_from_um').value, at.number_input(key='range_to_um').value) == (4.55, 5.0)
     at.number_input(key='range_from_um').set_value(3.0)
     at = at.radio(key='range_unit').set_value('cm⁻¹').run()
     assert (at.number_input(key='range_from').value, at.number_input(key='range_to').value) == (2000, 3333)
