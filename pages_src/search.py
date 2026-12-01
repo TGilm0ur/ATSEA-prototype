@@ -64,10 +64,10 @@ results = search_index.find_molecules(lo_cm, hi_cm, tuple(elements) or None, ato
                                       only_elements=only or None, max_atoms=max_atoms)
 n = len(results)
 limits = ([f"at most {max_atoms} atoms"] if max_atoms else []) + ([f"only {', '.join(only)}"] if only else [])
-summary.markdown(
-    f"Stretch bands between **{lo_cm:.0f} and {hi_cm:.0f} cm⁻¹** "
-    f"(**{lo_um:.2f}–{hi_um:.2f} µm**)" + (f", {'; '.join(limits)}" if limits else "") +
-    f": **{n} molecule{'s' if n != 1 else ''}**")
+with summary.container():
+    st.markdown(f"Stretch bands between **{lo_cm:.0f} and {hi_cm:.0f} cm⁻¹** "
+                f"(**{lo_um:.2f}–{hi_um:.2f} µm**)" + (f", {'; '.join(limits)}" if limits else "") + ":")
+    st.markdown(f'<div class="count-box"><b>{n} molecule{"s" if n != 1 else ""}</b></div>', unsafe_allow_html=True)
 
 # reset to page 1 whenever a filter or the range changes
 sig = (round(lo_cm, 6), round(hi_cm, 6), tuple(elements), atoms, mol_class, only, max_atoms)

@@ -131,6 +131,8 @@ div[data-baseweb="input"], div[data-baseweb="select"] > div, div[data-baseweb="b
 [data-testid="stNumberInput"] .stTooltipHoverTarget button {{ background: transparent; border: none; }}
 .small {{ font-size: 0.88rem; color: #45586A; }}
 .adjust {{ font-weight: 700; margin: 0.6rem 0 0.2rem 0; }}
+.count-box {{ width: fit-content; margin: 0.4rem auto 0.6rem auto; background: #FFFFFF; border-radius: 0.4rem;
+             padding: 0.45rem 1.1rem; font-size: 1.1rem; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }}
 .note {{ font-size: 0.9rem; color: #5A3E1B; }}
 .footer {{ font-size: 0.85rem; color: #45586A; border-top: 1px solid {RULE}; margin-top: 2.2rem; padding-top: 0.7rem; }}
 a, a:visited {{ color: {NAVY}; }}

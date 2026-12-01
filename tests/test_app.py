@@ -192,7 +192,8 @@ def test_start_page_filters_reach_the_search_page():
     assert 'at most 4 atoms' in summary and 'only C, H, N, O, P, S' in summary
     assert not any('ExoMol reference' in m.value for m in at.markdown)
     n_est = int(est.split('<b>')[1].split(' ')[0])
-    assert f'**{n_est} molecule' in summary                    # the estimate counted the same molecules
+    count = [m.value for m in at.markdown if 'class="count-box"' in m.value][0]
+    assert f'<b>{n_est} molecule' in count                     # the start page counted the same molecules
 
 
 def test_back_to_start_keeps_the_last_search():
