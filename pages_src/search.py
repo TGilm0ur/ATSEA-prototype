@@ -87,16 +87,45 @@ page = min(max(int(st.session_state.get('search_page', 0)), 0), n_pages - 1)
 st.session_state['search_page'] = page
 
 
+def _turn_page(new_page):
+    """Button callback: runs before the page is redrawn, so the page is drawn once, already on the new page."""
+    st.session_state['search_page'] = new_page
+    st.session_state['scroll_to_top'] = True
+
+
 def pager(where):
     p1, p2, p3 = st.columns([1, 2, 1])
-    if p1.button("‹ Previous", disabled=page == 0, key=f"prev_{where}"):
-        st.session_state['search_page'] = page - 1
-        st.rerun()
+    p1.button("‹ Previous", disabled=page == 0, key=f"prev_{where}", on_click=_turn_page, args=(page - 1,))
     p2.markdown(f'<div style="text-align:center; padding-top:0.4rem">Page {page + 1} of {n_pages}</div>',
                 unsafe_allow_html=True)
-    if p3.button("Next ›", disabled=page >= n_pages - 1, key=f"next_{where}"):
-        st.session_state['search_page'] = page + 1
-        st.rerun()
+    p3.button("Next ›", disabled=page >= n_pages - 1, key=f"next_{where}", on_click=_turn_page, args=(page + 1,))
+
+
+PAGE_TURN_JS = """<script>
+if (!window._atseaPager) {
+  window._atseaPager = true;
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b && /^(‹ Previous|Next ›)$/.test(b.innerText.trim()) && !b.disabled) {
+      const m = document.querySelector('[data-testid="stMain"]');
+      if (m) m.scrollTo({top: 0});
+      window.scrollTo({top: 0});
+    }
+  }, true);
+}
+</script>"""
+
+
+def page_turn_helpers():
+    """Turning the page: scroll to the top the moment '‹ Previous' / 'Next ›' is clicked (before the server answers),
+    and don't fade the old page out while the new one is drawn (Streamlit's default), so the change is one clean step.
+    Called at the very end of the page, so these invisible elements add no gap above the content."""
+    st.markdown('<style>[data-stale="true"] {opacity: 1 !important; transition: none !important;}</style>',
+                unsafe_allow_html=True)
+    st.html(PAGE_TURN_JS, unsafe_allow_javascript=True)
+    if st.session_state.pop('scroll_to_top', False):     # and again once the new page is drawn, in case it moved
+        st.html(f'<script>/* page {page} */ (document.querySelector(\'[data-testid="stMain"]\') || window)'
+                f'.scrollTo({{top: 0}}); window.scrollTo({{top: 0}});</script>', unsafe_allow_javascript=True)
 
 
 def exact_download(molecule, T):
@@ -150,3 +179,4 @@ for r in rows.itertuples():
 pager("bottom")
 st.markdown("<hr/>", unsafe_allow_html=True)
 back_link()
+page_turn_helpers()
