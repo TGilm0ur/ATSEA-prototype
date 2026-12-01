@@ -10,7 +10,7 @@ COLUMNS = ['molecule', 'label', 'smiles', 'exomol_name', 'mol_class', 'n_atoms',
            'max_intensity']
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_resource(show_spinner=False)     # one shared, read-only copy (cache_data would copy it for every caller)
 def load_index():
     return pd.read_parquet(INDEX)
 

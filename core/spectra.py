@@ -53,12 +53,95 @@ _db = None
 _db_lock = threading.Lock()
 _db_preload_started = False
 
+# the master-table columns model_cK.load_molecules reads (the others, e.g. sources and hashes, are not needed)
+_MODE_COLS = ['mode_idx', 'raw_freq', 'intensity', 'TX', 'TY', 'TZ', 'mode_type', 'band_type', 'has_Q', 'degeneracy',
+              'mu']
+_MOL_COLS = ['mol_class', 'point_group', 'mol_type', 'rot_A', 'rot_B', 'rot_C', 'B_eff']
+
+
+def read_master(columns):
+    """Columns of the master table, with the text columns read as categories: each distinct text is stored once,
+    instead of once per row (as Python strings, ~400,000 rows of them take a few hundred MB)."""
+    import pyarrow.parquet as pq
+    schema = pq.read_schema(MOLECULES_CSV)
+    text = [c for c in columns if str(schema.field(c).type) in ('string', 'large_string')]
+    return pq.read_table(MOLECULES_CSV, columns=columns, read_dictionary=text).to_pandas()
+
+
+def _plain(values):
+    """Category values -> plain Python objects (str for text), as model_cK.load_molecules gives them."""
+    return [v.item() if isinstance(v, np.generic) else v for v in values]
+
+
+class LeanDB:
+    """The molecule database in little memory: only the columns the model needs, as compact arrays grouped by
+    molecule (text as category codes). db[molecule] builds that molecule's record on request, exactly as
+    model_cK.load_molecules would (tests/test_core.py checks this). The full {molecule: record} dict that
+    load_molecules builds takes a few hundred MB more."""
+
+    def __init__(self, path):
+        df = read_master(['molecule'] + _MODE_COLS + _MOL_COLS)
+        codes = df.molecule.cat.codes.to_numpy()
+        order = np.argsort(codes, kind='stable')                 # group each molecule's rows, keeping the file's order
+        df = df.iloc[order].reset_index(drop=True)
+        codes = codes[order]
+        starts = np.flatnonzero(np.r_[True, codes[1:] != codes[:-1]])
+        ends = np.r_[starts[1:], len(codes)]
+        names = df.molecule.cat.categories
+        self._rows = dict(sorted((str(names[codes[s]]), (int(s), int(e))) for s, e in zip(starts, ends)))
+        self._col = {}
+        for c in _MODE_COLS:              # per mode: numbers as arrays, text as (codes, distinct values)
+            col = df[c]
+            self._col[c] = ((col.cat.codes.to_numpy(), _plain(col.cat.categories)) if col.dtype == 'category'
+                            else col.to_numpy())
+        for c in _MOL_COLS:               # per molecule: only the first row's value is used
+            self._col[c] = _plain(df[c].iloc[starts].tolist())
+        self._mol_pos = {name: i for i, name in enumerate(str(names[codes[s]]) for s in starts)}
+
+    def _mode_value(self, c, i):
+        v = self._col[c]
+        return v[1][v[0][i]] if isinstance(v, tuple) else v[i]
+
+    def __contains__(self, molecule):
+        return molecule in self._rows
+
+    def __len__(self):
+        return len(self._rows)
+
+    def __iter__(self):
+        return iter(self._rows)
+
+    def __getitem__(self, molecule):
+        s, e = self._rows[molecule]
+        g = self._mode_value
+        modes = [{
+            'idx': int(g('mode_idx', i)),
+            'raw_freq': float(g('raw_freq', i)),
+            'intensity': float(g('intensity', i)),
+            'TX': float(g('TX', i)), 'TY': float(g('TY', i)), 'TZ': float(g('TZ', i)),
+            'mode_type': g('mode_type', i),
+            'band_type': g('band_type', i),
+            'has_Q': bool(g('has_Q', i)),
+            'degeneracy': int(g('degeneracy', i)),
+            'mu': float(g('mu', i)),
+        } for i in range(s, e)]
+        k = self._mol_pos[molecule]
+        c = self._col
+        return {
+            'mol_class': c['mol_class'][k],
+            'point_group': c['point_group'][k],
+            'mol_type': c['mol_type'][k],
+            'rot_constants': [float(c['rot_A'][k]), float(c['rot_B'][k]), float(c['rot_C'][k])],
+            'B_eff': float(c['B_eff'][k]),
+            'modes': modes,
+        }
+
 
 def _load_db_now():
     global _db
     with _db_lock:                    # a second caller waits for the load in progress instead of loading again
         if _db is None:
-            _db = model_cK.load_molecules(MOLECULES_CSV)
+            _db = LeanDB(MOLECULES_CSV)
     return _db
 
 
@@ -80,18 +163,22 @@ def load_db():
         return _load_db_now()
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_resource(show_spinner=False)     # one shared copy (cache_data would hand every caller a fresh copy)
 def load_catalogue():
     """One row per molecule: molecule (key = SMILES), smiles, exomol_name, formula, method, mol_class, n_atoms,
     elements (';'-separated), label (ExoMol name if it has one, else the Hill formula). No model data, so it is
-    quick to load (the start page needs only this)."""
+    quick to load (the start page needs only this). Shared and read-only: callers must not modify it."""
     cols = ['molecule', 'smiles', 'exomol_name', 'formula', 'method', 'mol_class', 'mol_type', 'rot_A', 'rot_B', 'rot_C',
             'raw_freq', 'mode_type']
-    rows = pd.read_parquet(MOLECULES_CSV, columns=cols)
+    rows = read_master(cols)
     # bands the model actually builds on the app's grid (for the time estimate)
-    n_bands = {m: bands_in_grid(g.raw_freq.values, g.mol_class.iat[0], g.mode_type.values)
-               for m, g in rows.groupby('molecule', sort=False)}
+    n_bands = {str(m): bands_in_grid(g.raw_freq.values, g.mol_class.iat[0], g.mode_type.values)
+               for m, g in rows.groupby('molecule', sort=False, observed=True)}
     cat = rows.drop(columns=['raw_freq', 'mode_type']).drop_duplicates('molecule').reset_index(drop=True)
+    del rows
+    for c in cat.columns:                     # the catalogue has one row per molecule: plain text columns again
+        if cat[c].dtype == 'category':
+            cat[c] = cat[c].astype(cat[c].cat.categories.dtype)
     cat['n_modes'] = cat.molecule.map(n_bands).astype(int)
     import formula as F
     parsed = cat.formula.map(F.parse_formula)
@@ -126,11 +213,17 @@ def molecule_info(molecule):
     return rec['mol_class'], rec
 
 
+# One spectrum build at a time across the whole app (all visitors and the background page builder): a heavy build
+# briefly needs a few hundred MB, and several at once could push the server over its memory limit.
+_build_lock = threading.Lock()
+
+
 def compute_spectrum(molecule, T, db=None):
     """Plain (uncached) spectrum build. Returns x (cm^-1), y (cm^2 molecule^-1) and a band table."""
     db = db if db is not None else load_db()
     cfg = make_config()
-    x, y, info = model_cK.build_spectrum(db[molecule], float(T), cfg)
+    with _build_lock:
+        x, y, info = model_cK.build_spectrum(db[molecule], float(T), cfg)
     bands = pd.DataFrame([{
         'Band': b['label'], 'Type': b['mode_type'], 'Centre (cm-1)': b['centre_model'],
         'Centre (um)': 1e4 / b['centre_model'], 'Intensity (km/mol)': b['intensity_kmmol'],
@@ -149,7 +242,8 @@ def compute_preview(molecule, T, db=None):
     import preview
     db = db if db is not None else load_db()
     cfg = preview.model_preview.Config(MOLECULES_CSV=MOLECULES_CSV, WN_LOW=MODEL_GRID_CM[0], WN_HIGH=MODEL_GRID_CM[1])
-    x, y, _ = preview.model_preview.build_spectrum(db[molecule], float(T), cfg)
+    with _build_lock:
+        x, y, _ = preview.model_preview.build_spectrum(db[molecule], float(T), cfg)
     return x, y
 
 

@@ -264,3 +264,13 @@ def test_preview_store_and_prefetch():
     assert np.array_equal(y, y2)
     first, total = SI.estimate_seconds([m], T)      # a stored preview costs nothing to show again
     assert first == total == 0.0
+
+
+def test_lean_database_gives_the_same_records_as_the_model_loader():
+    full = model_cK.load_molecules(SP.MOLECULES_CSV)
+    lean = SP.load_db()
+    assert isinstance(lean, SP.LeanDB) and set(lean) == set(full) and len(lean) == len(full)
+    for m in list(full):                                         # every molecule, every field, same types
+        a, b = full[m], lean[m]
+        assert a == b, m
+        assert [type(v) for v in a['modes'][0].values()] == [type(v) for v in b['modes'][0].values()]
