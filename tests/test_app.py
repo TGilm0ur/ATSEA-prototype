@@ -193,3 +193,17 @@ def test_start_page_filters_reach_the_search_page():
     assert not any('ExoMol reference' in m.value for m in at.markdown)
     n_est = int(est.split('<b>')[1].split(' ')[0])
     assert f'**{n_est} molecule' in summary                    # the estimate counted the same molecules
+
+
+def test_back_to_start_keeps_the_last_search():
+    at = fresh()
+    at.number_input(key='range_from').set_value(2100)
+    at.number_input(key='range_to').set_value(2400)
+    at.number_input(key='max_atoms').set_value(6)
+    at.checkbox(key='chnops_only').check()
+    at = click(at, 'Search')
+    assert not at.exception and at.session_state['range_cm'] == (2100, 2400)
+    at = at.run()          # a second run on the search page: Streamlit would normally drop the start page's values here
+    assert not at.exception                     # (the start page itself was checked in the browser: AppTest cannot switch
+    ss = at.session_state                       #  back to a page defined by a function)
+    assert (ss['range_from'], ss['range_to'], ss['max_atoms'], ss['chnops_only']) == (2100, 2400, 6, True)

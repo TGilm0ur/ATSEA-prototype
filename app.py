@@ -61,7 +61,23 @@ def _convert_range_unit():
 
 CHNOPS = ['C', 'H', 'N', 'O', 'P', 'S']
 
+# Start-page boxes and their first-visit values. Streamlit forgets a widget's value once a page without that widget
+# is shown, so keep_start_page_values() re-stores them on every run: '← Back to start' shows the last search.
+# (The temperature boxes are not listed: they always start from the last temperature used anywhere, T_value.)
+START_DEFAULTS = {
+    'formula_text': "",
+    'range_unit': "cm⁻¹",
+    'range_from': 2000, 'range_to': 2200,
+    'range_from_um': 4.55, 'range_to_um': 5.0,
+    'max_atoms': MAX_ATOMS,
+    'chnops_only': False,
+}
 
+
+def keep_start_page_values():
+    ss = st.session_state
+    for k, v in START_DEFAULTS.items():
+        ss[k] = ss[k] if k in ss else v
 
 
 def _duration(sec):
@@ -132,20 +148,20 @@ def start_page():
             um = st.session_state.get('range_unit') == "µm"      # the radio is drawn below, but its value is known
             c1, c2, cu, c3 = st.columns([1, 1, 0.9, 1.1])
             if um:
-                lo = c1.number_input("From", min_value=UM_MIN, max_value=UM_MAX, value=4.55, step=0.1, format="%.2f",
-                                     key="range_from_um")
-                hi = c2.number_input("To", min_value=UM_MIN, max_value=UM_MAX, value=5.0, step=0.1, format="%.2f",
+                lo = c1.number_input("From", min_value=UM_MIN, max_value=UM_MAX, step=0.1, format="%.2f",
+                                     key="range_from_um")       # values come from START_DEFAULTS / the last search
+                hi = c2.number_input("To", min_value=UM_MIN, max_value=UM_MAX, step=0.1, format="%.2f",
                                      key="range_to_um")
             else:
-                lo = c1.number_input("From", min_value=VALID_CM[0], max_value=VALID_CM[1], value=2000, step=100,
+                lo = c1.number_input("From", min_value=VALID_CM[0], max_value=VALID_CM[1], step=100,
                                      key="range_from")
-                hi = c2.number_input("To", min_value=VALID_CM[0], max_value=VALID_CM[1], value=2200, step=100,
+                hi = c2.number_input("To", min_value=VALID_CM[0], max_value=VALID_CM[1], step=100,
                                      key="range_to")
             cu.radio("Unit", ["cm⁻¹", "µm"], horizontal=True, key="range_unit", on_change=_convert_range_unit)
             T_range = temperature_box(c3, "T_range")
             st.markdown('<div class="adv">Advanced filtering</div>', unsafe_allow_html=True)
             c4, c5 = st.columns([1, 1.6])
-            max_atoms = c4.number_input("Max. number of atoms", min_value=2, max_value=MAX_ATOMS, value=MAX_ATOMS,
+            max_atoms = c4.number_input("Max. number of atoms", min_value=2, max_value=MAX_ATOMS,
                                         step=1, key="max_atoms")
             c5.markdown('<div class="elements-label">Only these elements</div>', unsafe_allow_html=True)
             chnops = c5.checkbox("C, H, N, O, P, S only", key="chnops_only",
@@ -193,6 +209,7 @@ _pages = {
     'search': st.Page("pages_src/search.py", title="Search", url_path="search"),
 }
 st.session_state['_pages'] = _pages
+keep_start_page_values()
 st.navigation(list(_pages.values()), position="hidden").run()
 # Start loading the full molecule database in the background only now, after the page has been drawn: started
 # earlier, it competes with the start page for the CPU and holds back its molecule count and Search button.
